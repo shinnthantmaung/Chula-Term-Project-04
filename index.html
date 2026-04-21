@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aristo Pro Build</title>
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Styles -->
+    <link rel="stylesheet" href="index.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+    <!-- Scripts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar / Header -->
+        <header class="topbar glass-panel">
+            <div class="logo">
+                <i data-lucide="hard-hat"></i>
+                <h1>Chula CEM <span>Build</span></h1>
+            </div>
+            <div class="topbar-center">
+                <div class="chula-logo-container">
+                    <img src="ChulaEngineeringLogorevised.png" alt="Chula Engineering Logo" class="chula-logo-img">
+                </div>
+            </div>
+            <div class="header-actions">
+                <button id="btn-save" class="btn btn-secondary">
+                    <i data-lucide="save"></i> Save Project
+                </button>
+                <button id="theme-toggle" class="btn" style="background: transparent; border: 1px solid var(--glass-border); border-radius: 50%; width: 40px; height: 40px; padding: 0; display: flex; justify-content: center; align-items: center; font-size: 1.2rem; cursor: pointer;">
+                    🌙
+                </button>
+                <button id="btn-export" class="btn btn-primary" disabled>
+                    <i data-lucide="download"></i> Download Report
+                </button>
+            </div>
+        </header>
+
+        <main class="main-content">
+            <!-- Tabs -->
+            <div class="tabs glass-panel">
+                <button class="tab-btn active" data-target="boq-tab">
+                    <i data-lucide="calculator"></i>
+                    BOQ Estimation
+                </button>
+                <button class="tab-btn" data-target="pae-tab">
+                    <i data-lucide="ruler"></i>
+                    PAE Estimation
+                </button>
+                <button class="tab-btn" data-target="formwork-tab">
+                    <i data-lucide="minimize"></i>
+                    Formwork Opt.
+                </button>
+                <button class="tab-btn" data-target="ppe-tab">
+                    <i data-lucide="shield-check"></i>
+                    PPE Detection
+                </button>
+                <button class="tab-btn" data-target="machinery-tab">
+                    <i data-lucide="camera"></i>
+                    Machinery Report
+                </button>
+                <button class="tab-btn" data-target="concrete-tab">
+                    <i data-lucide="layers"></i>
+                    Concrete Mix
+                </button>
+                <button class="tab-btn" data-target="weather-tab">
+                    <i data-lucide="cloud-lightning"></i>
+                    Weather Monitor
+                </button>
+            </div>
+
+            <div class="tab-content-area">
+                <!-- BOQ Tab -->
+                <div id="boq-tab" class="tab-content active fade-in">
+                    
+                    <div class="upload-section grid-2">
+                        <!-- BOQ File Upload -->
+                        <div class="glass-panel upload-card">
+                            <h3><i data-lucide="file-spreadsheet"></i> 1. Upload BOQ File</h3>
+                            <p>Columns: [Item Code (optional), Item Name, Quantity, Unit]</p>
+                            <label class="file-upload-wrapper">
+                                <input type="file" id="boq-file" accept=".xlsx,.xls,.csv" />
+                                <div class="upload-placeholder">
+                                    <i data-lucide="upload-cloud"></i>
+                                    <span>Drag & Drop or Click to Browse</span>
+                                </div>
+                            </label>
+                            <div id="boq-file-name" class="file-name-display"></div>
+                        </div>
+
+                        <!-- Cost DB Upload -->
+                        <div class="glass-panel upload-card">
+                            <h3><i data-lucide="database"></i> 2. Upload Cost Database</h3>
+                            <p>Columns: [Item Code (optional), Item Name, Material Unit Price, Labor Unit Price]</p>
+                            <label class="file-upload-wrapper">
+                                <input type="file" id="cost-file" accept=".xlsx,.xls,.csv" />
+                                <div class="upload-placeholder">
+                                    <i data-lucide="upload-cloud"></i>
+                                    <span>Drag & Drop or Click to Browse</span>
+                                </div>
+                            </label>
+                            <div id="cost-file-name" class="file-name-display"></div>
+                        </div>
+                    </div>
+
+                    <div class="controls-section glass-panel">
+                        <div class="slider-group">
+                            <div class="slider-header">
+                                <label for="markup-slider">Profit & Overhead Markup</label>
+                                <span id="markup-val" class="slider-val-badge">10%</span>
+                            </div>
+                            <input type="range" id="markup-slider" min="0" max="20" value="10" step="1">
+                        </div>
+
+                        <div class="slider-group">
+                            <div class="slider-header">
+                                <label for="contingency-slider">Risk Contingency</label>
+                                <span id="contingency-val" class="slider-val-badge">5%</span>
+                            </div>
+                            <input type="range" id="contingency-slider" min="0" max="15" value="5" step="1">
+                        </div>
+                        
+                        <button id="btn-process-boq" class="btn btn-accent btn-large">
+                            <i data-lucide="zap"></i> Calculate Final Cost
+                        </button>
+                    </div>
+
+                    <!-- Dashboard Summary Cards -->
+                    <div id="boq-summary" class="summary-cards grid-4 hidden fade-in">
+                        <div class="stat-card glass-panel">
+                            <div class="stat-icon"><i data-lucide="package"></i></div>
+                            <div class="stat-info">
+                                <span>Total Material Cost</span>
+                                <h3 id="stat-material">0.00</h3>
+                            </div>
+                        </div>
+                        <div class="stat-card glass-panel">
+                            <div class="stat-icon"><i data-lucide="users"></i></div>
+                            <div class="stat-info">
+                                <span>Total Labor Cost</span>
+                                <h3 id="stat-labor">0.00</h3>
+                            </div>
+                        </div>
+                        <div class="stat-card glass-panel">
+                            <div class="stat-icon"><i data-lucide="layers"></i></div>
+                            <div class="stat-info">
+                                <span>Base Cost (Mat + Lab)</span>
+                                <h3 id="stat-base">0.00</h3>
+                            </div>
+                        </div>
+                        <div class="stat-card glass-panel highlight-card">
+                            <div class="stat-icon"><i data-lucide="check-circle"></i></div>
+                            <div class="stat-info">
+                                <span>Final Bidding Price</span>
+                                <h3 id="stat-final">0.00</h3>
+                            </div>
+                        </div>
+                        
+                        <div class="stat-card detail-card glass-panel col-span-2">
+                             <span>Markup (Added)</span>
+                             <h4 id="stat-markup-val">+ 0.00</h4>
+                        </div>
+                        <div class="stat-card detail-card glass-panel col-span-2">
+                             <span>Contingency (Added)</span>
+                             <h4 id="stat-contingency-val">+ 0.00</h4>
+                        </div>
+                    </div>
+
+                    <!-- Warning Section -->
+                    <div id="unmatched-section" class="glass-panel warning-panel hidden fade-in">
+                        <h3><i data-lucide="alert-triangle"></i> Unmatched Items</h3>
+                        <p>The following items in the BOQ could not be matched with the Cost Database.</p>
+                        <div class="table-container">
+                            <table class="data-table warning-table">
+                                <thead>
+                                    <tr>
+                                        <th>Item Name</th>
+                                        <th>Code</th>
+                                        <th>Qty</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="unmatched-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Processed BOQ Table -->
+                    <div id="processed-section" class="glass-panel main-table-panel hidden fade-in">
+                        <h3><i data-lucide="list"></i> Processed BOQ</h3>
+                        <div class="table-container">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Item Name</th>
+                                        <th>Qty</th>
+                                        <th>Mat. Unit Price</th>
+                                        <th>Lab. Unit Price</th>
+                                        <th>Total Item Cost</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="processed-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- PAE Tab -->
+                <div id="pae-tab" class="tab-content fade-in">
+                    <div class="pae-layout grid-2">
+                        <!-- Inputs -->
+                        <div class="glass-panel">
+                            <h3><i data-lucide="settings"></i> Per Area Estimate (PAE) Details</h3>
+                            
+                            <div class="input-group">
+                                <label for="pae-floor-area">Floor Area (sq.ft)</label>
+                                <input type="number" id="pae-floor-area" placeholder="e.g. 1500" min="0">
+                            </div>
+
+                            <div class="input-group">
+                                <label for="pae-storeys">Number of Storeys</label>
+                                <input type="number" id="pae-storeys" placeholder="e.g. 2" min="1" value="1">
+                            </div>
+
+                            <div class="input-group">
+                                <label for="pae-rate">PAE Rate (Cost per sq.ft)</label>
+                                <input type="number" id="pae-rate" placeholder="e.g. 120" min="0">
+                            </div>
+
+                        </div>
+
+                        <!-- Result -->
+                        <div class="glass-panel result-panel flex-center">
+                            <div class="result-circle">
+                                <span>Total PAE Cost</span>
+                                <h2 id="pae-total-cost">0.00</h2>
+                            </div>
+                            <div class="result-breakdown">
+                                <p>Total Area: <strong id="pae-total-area">0</strong> sq.ft</p>
+                                <p>Rate: <strong id="pae-display-rate">0</strong> / sq.ft</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Formwork Tab -->
+                <div id="formwork-tab" class="tab-content fade-in">
+                    <!-- Dashboard Cards for Formwork -->
+                    <div class="summary-cards grid-4 fw-cards-container">
+                        <div class="stat-card glass-panel">
+                            <div class="stat-icon"><i data-lucide="grid"></i></div>
+                            <div class="stat-info">
+                                <span>Total Formwork Area</span>
+                                <h3><span id="fw-total-area">0.00</span> ft²</h3>
+                            </div>
+                        </div>
+                        <div class="stat-card glass-panel">
+                            <div class="stat-icon"><i data-lucide="package"></i></div>
+                            <div class="stat-info">
+                                <span>Plywood Sheets Req.</span>
+                                <h3 id="fw-total-sheets">0</h3>
+                            </div>
+                        </div>
+                        <div class="stat-card glass-panel highlight-card">
+                            <div class="stat-icon"><i data-lucide="dollar-sign"></i></div>
+                            <div class="stat-info">
+                                <span>Total Cost</span>
+                                <h3 id="fw-total-cost">$0.00</h3>
+                            </div>
+                        </div>
+                        <div class="stat-card glass-panel heuristic-card">
+                            <div class="stat-info w-100">
+                                <div class="badge-row">
+                                    <span class="warning-text">Waste: <strong id="fw-waste-area">0.00</strong> ft²</span>
+                                    <span class="success-text">Eff: <strong id="fw-efficiency">0</strong>%</span>
+                                </div>
+                                <p class="heuristic-text text-muted" id="fw-heuristic">Add components to start optimization.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid-2">
+                        <!-- Global Inputs -->
+                        <div class="glass-panel">
+                            <h3><i data-lucide="settings-2"></i> Global Formwork Settings</h3>
+                            <div class="input-group">
+                                <label>Plywood Sheet Width (ft)</label>
+                                <input type="number" id="fw-sheet-w" value="4" min="1" step="0.5">
+                            </div>
+                            <div class="input-group">
+                                <label>Plywood Sheet Length (ft)</label>
+                                <input type="number" id="fw-sheet-l" value="8" min="1" step="0.5">
+                            </div>
+                            <div class="input-group">
+                                <label>Cost per Sheet ($)</label>
+                                <input type="number" id="fw-sheet-cost" value="25" min="0" step="1">
+                            </div>
+                            <div class="slider-group">
+                                <div class="slider-header">
+                                    <label>Wastage Allowance</label>
+                                    <span id="fw-waste-val" class="slider-val-badge">5%</span>
+                                </div>
+                                <input type="range" id="fw-waste-slider" min="0" max="20" value="5" step="1">
+                            </div>
+                        </div>
+
+                        <!-- Dynamic Inputs -->
+                        <div class="glass-panel dynamic-comp-panel">
+                            <div class="panel-header">
+                                <h3><i data-lucide="box"></i> Structural Components</h3>
+                                <div class="btn-group-sm">
+                                    <button id="btn-add-col" class="btn btn-secondary btn-sm"><i data-lucide="plus"></i> Col</button>
+                                    <button id="btn-add-beam" class="btn btn-secondary btn-sm"><i data-lucide="plus"></i> Beam</button>
+                                    <button id="btn-add-slab" class="btn btn-secondary btn-sm"><i data-lucide="plus"></i> Slab</button>
+                                </div>
+                            </div>
+                            <div id="fw-components-list" class="components-list">
+                                <!-- Dynamic rows go here -->
+                                <div class="empty-state">No components added yet.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Breakdown Table -->
+                    <div class="glass-panel main-table-panel">
+                        <h3><i data-lucide="list"></i> Components Breakdown</h3>
+                        <div class="table-container">
+                            <table class="data-table mt-1">
+                                <thead>
+                                    <tr>
+                                        <th>Type</th>
+                                        <th>Dimensions</th>
+                                        <th>Qty</th>
+                                        <th>Area/Unit (ft²)</th>
+                                        <th>Total Area (ft²)</th>
+                                        <th style="width: 50px;"></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="fw-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PPE Tab -->
+                <div id="ppe-tab" class="tab-content fade-in">
+                    <div class="title-header text-center mb-2">
+                        <h2>AI PPE Detection System</h2>
+                        <p class="text-muted">Upload an image or use your webcam to detect safety gear like helmets and vests automatically.</p>
+                    </div>
+
+                    <div class="d-flex justify-center mb-2" style="gap: 1rem;">
+                        <button class="btn btn-sm btn-accent sub-tab-btn active" data-target="ppe-upload-view"><i data-lucide="image"></i> Image Upload</button>
+                        <button class="btn btn-sm sub-tab-btn" data-target="ppe-webcam-view"><i data-lucide="video"></i> Live Webcam</button>
+                    </div>
+
+                    <!-- UPLOAD VIEW -->
+                    <div id="ppe-upload-view" class="sub-view-content active">
+                        <div class="detection-layout grid-2">
+                        <!-- Left Column: Upload & Controls -->
+                        <div class="control-panel flex-col">
+                            
+                            <!-- File Upload -->
+                            <div class="glass-panel upload-card">
+                                <h3><i data-lucide="image"></i> 1. Upload Site Image</h3>
+                                <p>Supported: JPG, PNG</p>
+                                <label class="file-upload-wrapper">
+                                    <input type="file" id="ppe-file" accept="image/jpeg, image/png, image/jpg" />
+                                    <div class="upload-placeholder" id="ppe-upload-placeholder">
+                                        <i data-lucide="upload-cloud"></i>
+                                        <span>Drag & Drop or Click to Browse</span>
+                                    </div>
+                                </label>
+                                <div id="ppe-file-name" class="file-name-display hidden">image.jpg</div>
+                            </div>
+
+                            <!-- Settings -->
+                            <div class="glass-panel mt-1">
+                                <h3><i data-lucide="sliders"></i> 2. Settings</h3>
+                                <div class="slider-group">
+                                    <div class="slider-header">
+                                        <label for="ppe-conf-slider">Confidence Threshold</label>
+                                        <span id="ppe-conf-val" class="slider-val-badge">50%</span>
+                                    </div>
+                                    <input type="range" id="ppe-conf-slider" min="0" max="100" value="50" step="1">
+                                </div>
+                                
+                                <button id="btn-detect-ppe" class="btn btn-accent btn-large" disabled>
+                                    <i data-lucide="scan"></i> Detect PPE
+                                </button>
+                            </div>
+
+                            <!-- Status/Error Logs -->
+                            <div id="ppe-status-panel" class="status-panel glass-panel hidden mt-1"></div>
+                        </div>
+
+                        <!-- Right Column: Visual Preview & Results -->
+                        <div class="preview-panel glass-panel flex-col">
+                            <div class="panel-header d-flex justify-between align-center">
+                                <h3><i data-lucide="eye"></i> AI Vision Preview</h3>
+                                <div id="ppe-spinner" class="spinner hidden"></div>
+                            </div>
+                            
+                            <div class="image-wrapper" id="ppe-image-wrapper">
+                                <!-- Default empty state -->
+                                <div class="empty-preview" id="ppe-empty-preview">
+                                    <i data-lucide="image-off"></i>
+                                    <p>No image uploaded yet</p>
+                                </div>
+                                
+                                <img id="ppe-preview-img" class="hidden" alt="Uploaded Image Preview">
+                                <canvas id="ppe-canvas" class="overlay-canvas"></canvas>
+                            </div>
+
+                            <div class="results-section mt-1">
+                                <h3><i data-lucide="list-checks"></i> Detection Results</h3>
+                                <ul id="ppe-results-list" class="results-list">
+                                    <li class="empty-result">Awaiting detection...</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- WEBCAM VIEW -->
+                    <div id="ppe-webcam-view" class="sub-view-content hidden">
+                        <div class="detection-layout grid-2">
+                            <!-- Left Column: Controls -->
+                            <div class="control-panel flex-col">
+                                <div class="glass-panel">
+                                    <h3><i data-lucide="video"></i> Live Camera Stream</h3>
+                                    
+                                    <div class="d-flex mt-1" style="gap: 0.5rem;">
+                                        <button id="btn-start-webcam" class="btn btn-accent"><i data-lucide="play"></i> Start Webcam</button>
+                                        <button id="btn-stop-webcam" class="btn btn-danger" disabled><i data-lucide="square"></i> Stop</button>
+                                    </div>
+                                </div>
+                                
+                                <div class="glass-panel mt-1">
+                                    <h3><i data-lucide="settings"></i> Alarm Settings</h3>
+                                    <div class="d-flex align-center mt-1" style="gap: 10px;">
+                                        <input type="checkbox" id="alarmToggle" checked style="width: 20px; height: 20px; accent-color: #ef4444;">
+                                        <label for="alarmToggle" style="font-weight: bold;">Enable Audio/Visual Alarm</label>
+                                    </div>
+                                    <div class="d-flex align-center mt-1" style="gap: 10px;">
+                                        <input type="checkbox" id="browserNotifyToggle" style="width: 20px; height: 20px; accent-color: #c2a052;">
+                                        <label for="browserNotifyToggle" style="font-weight: bold;">Enable Browser Alerts</label>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Right Column: Video Preview & Overlay -->
+                            <div class="preview-panel glass-panel flex-col">
+                                <div class="panel-header d-flex justify-between align-center mb-1">
+                                    <h3><i data-lucide="eye"></i> AI Vision Stream</h3>
+                                </div>
+                                <div style="position: relative; width: 100%;">
+                                    <video id="webcamVideo" autoplay playsinline style="width:100%; border-radius:10px; display: block;"></video>
+                                    <canvas id="overlayCanvas" style="position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; border-radius:10px;"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+                <!-- Closes ppe-tab -->
+                </div>
+
+                <!-- Machinery Report Tab -->
+                <div id="machinery-tab" class="tab-content fade-in">
+                    <div class="title-header text-center mb-2">
+                        <h2>Machinery Equipment Report</h2>
+                        <p class="text-muted">Capture machinery images for reporting. The report will be sent to the Gmail and images will be uploaded to the Drive.</p>
+                    </div>
+
+                    <div id="machinery-report-content" style="display: flex; justify-content: center; align-items: center; min-height: 300px;">
+                        <div class="glass-panel" style="padding: 2rem; text-align: center; border-radius: 12px; max-width: 400px; width: 100%;">
+                            <div id="cameraInitialUI">
+                                <i data-lucide="camera" style="width: 48px; height: 48px; color: var(--primary-color); margin-bottom: 1rem;"></i>
+                                <h3 style="margin-bottom: 1.5rem;">Camera Access</h3>
+                            </div>
+                            
+                            <!-- Camera View -->
+                            <video id="videoElement" width="100%" autoplay style="background: #000; border-radius: 8px; margin-bottom: 1rem; display: none;"></video>
+                            <canvas id="canvasElement" width="320" height="240" style="display:none;"></canvas>
+                            
+                            <button id="btnOpenCamera" onclick="openCameraModal()" class="btn btn-accent btn-large" style="width: 100%;">
+                                <i data-lucide="camera"></i> Open Camera
+                            </button>
+
+                            <div id="captureControls" style="display: none; margin-top: 15px;">
+                                <button onclick="captureAndUploadPhoto()" class="btn btn-accent" style="width: 100%; margin-bottom: 10px;">
+                                    <i data-lucide="upload-cloud"></i> Take Photo & Upload
+                                </button>
+                                <button id="btnFlipCamera" onclick="flipCamera()" class="btn btn-secondary" style="width: 100%; margin-bottom: 10px;">
+                                    <i data-lucide="refresh-cw"></i> Flip Camera (Front / Back)
+                                </button>
+                                <button onclick="closeCameraModal()" class="btn btn-danger" style="width: 100%;">Cancel / Close</button>
+                            </div>
+
+                            <p id="uploadStatus" style="font-weight: bold; margin-bottom: 0; margin-top: 10px;"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Concrete Mix Tab -->
+                <div id="concrete-tab" class="tab-content fade-in">
+                    <div class="title-header text-center mb-2">
+                        <h2>Concrete Mix Calculator</h2>
+                        <p class="text-muted">Calculate material requirements (Cement, Sand, Aggregate) for cast-in-place concrete using site mix ratios.</p>
+                    </div>
+
+                    <div class="grid-2">
+                        <!-- Left: Inputs -->
+                        <div class="input-section flex-col">
+                            <div class="glass-panel">
+                                <div class="panel-header d-flex justify-between align-center mb-1">
+                                    <h3><i data-lucide="box"></i> Structure Dimensions</h3>
+                                    <div class="d-flex align-center" style="gap: 5px;">
+                                        <span style="font-size:12px; font-weight:bold;">Unit:</span>
+                                        <select id="concrete-unit-select" class="form-input" style="padding: 2px 8px; font-size: 12px;">
+                                            <option value="m">Meters (m³)</option>
+                                            <option value="ft">Feet (ft³)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                
+                                <div class="d-flex mb-1" style="gap: 0.5rem; flex-wrap: wrap;">
+                                    <button class="btn btn-sm btn-outline" id="btn-preset-slab">Slab Preset</button>
+                                    <button class="btn btn-sm btn-outline" id="btn-preset-beam">Beam Preset</button>
+                                    <button class="btn btn-sm btn-outline" id="btn-preset-column">Column Preset</button>
+                                </div>
+
+                                <div class="form-group grid-3" style="gap: 10px;">
+                                    <div>
+                                        <label>Length</label>
+                                        <input type="number" id="concrete-l" class="form-input" placeholder="0.00" min="0" step="0.01">
+                                    </div>
+                                    <div>
+                                        <label>Width</label>
+                                        <input type="number" id="concrete-w" class="form-input" placeholder="0.00" min="0" step="0.01">
+                                    </div>
+                                    <div>
+                                        <label>Depth/Height</label>
+                                        <input type="number" id="concrete-h" class="form-input" placeholder="0.00" min="0" step="0.01">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="glass-panel mt-1">
+                                <h3><i data-lucide="flask-conical"></i> Mix Configuration</h3>
+                                <div class="form-group grid-2" style="gap: 15px; margin-top:10px;">
+                                    <div>
+                                        <label>Mix Ratio (Cm:Sand:Agg)</label>
+                                        <select id="concrete-ratio" class="form-input">
+                                            <option value="1:2:4">1 : 2 : 4 (M15)</option>
+                                            <option value="1:1.5:3">1 : 1.5 : 3 (M20)</option>
+                                            <option value="1:3:6">1 : 3 : 6 (M10)</option>
+                                            <option value="1:1:2">1 : 1 : 2 (M25)</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label>Cement Bag Wt. (kg)</label>
+                                        <input type="number" id="concrete-bag-weight" class="form-input" value="50" min="1">
+                                    </div>
+                                </div>
+
+                                <div class="form-group mt-1">
+                                    <div class="slider-header mb-05">
+                                        <label>Wastage Allowance</label>
+                                        <span id="concrete-waste-val" class="slider-val-badge">5%</span>
+                                    </div>
+                                    <input type="range" id="concrete-waste-slider" min="0" max="20" value="5" step="1">
+                                </div>
+
+                                <div class="form-group mt-1">
+                                    <div class="slider-header mb-05">
+                                        <label>Water-Cement Ratio</label>
+                                        <span id="concrete-wc-val" class="slider-val-badge">0.50</span>
+                                    </div>
+                                    <input type="range" id="concrete-wc-slider" min="0.30" max="0.80" value="0.50" step="0.01">
+                                </div>
+                            </div>
+
+                            <div class="glass-panel mt-1">
+                                <h3><i data-lucide="circle-dollar-sign"></i> Cost Estimation (Optional)</h3>
+                                <div class="form-group grid-3" style="gap: 10px; margin-top:10px;">
+                                    <div>
+                                        <label>Cost per Bag</label>
+                                        <input type="number" id="cost-cement" class="form-input" placeholder="0.00" min="0" step="0.01">
+                                    </div>
+                                    <div>
+                                        <label>Sand per unit</label>
+                                        <input type="number" id="cost-sand" class="form-input" placeholder="0.00" min="0" step="0.01">
+                                    </div>
+                                    <div>
+                                        <label>Agg. per unit</label>
+                                        <input type="number" id="cost-agg" class="form-input" placeholder="0.00" min="0" step="0.01">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Right: Output -->
+                        <div class="output-section flex-col">
+                            <div class="glass-panel summary-card" style="margin-bottom: 1rem; border-color: var(--primary-color);">
+                                <h3>Total Concrete Volume</h3>
+                                <h2 id="concrete-out-wet" style="font-size: 2.5rem; margin: 10px 0; color: var(--text-color);">0.00 <span style="font-size:1rem" class="unit-label">m³</span></h2>
+                                <p class="text-muted" style="font-size: 0.9rem;">Dry Volume (×1.54): <span id="concrete-out-dry">0.00</span> <span class="unit-label">m³</span> | Total Cost: <strong id="concrete-out-cost">0.00</strong></p>
+                            </div>
+
+                            <div class="grid-2" style="gap: 1rem;">
+                                <div class="stat-card glass-panel" style="background: rgba(226, 232, 240, 0.5);">
+                                    <div class="stat-icon"><i data-lucide="box"></i></div>
+                                    <div class="stat-content">
+                                        <span>Cement Required</span>
+                                        <h3 id="concrete-out-cement-bags">0 Bags</h3>
+                                        <p class="text-muted" style="font-size: 0.8rem;"><span id="concrete-out-cement-kg">0.00</span> kg (<span id="concrete-out-cement-vol">0.00</span> <span class="unit-label">m³</span>)</p>
+                                    </div>
+                                </div>
+                                <div class="stat-card glass-panel flex-col" style="background: rgba(226, 232, 240, 0.5);">
+                                    <div class="stat-icon"><i data-lucide="mountain"></i></div>
+                                    <div class="stat-content">
+                                        <span>Sand Required</span>
+                                        <h3 id="concrete-out-sand">0.00 <span class="unit-label">m³</span></h3>
+                                    </div>
+                                </div>
+                                <div class="stat-card glass-panel" style="background: rgba(226, 232, 240, 0.5);">
+                                    <div class="stat-icon"><i data-lucide="boxes"></i></div>
+                                    <div class="stat-content">
+                                        <span>Aggregate Required</span>
+                                        <h3 id="concrete-out-agg">0.00 <span class="unit-label">m³</span></h3>
+                                    </div>
+                                </div>
+                                <div class="stat-card glass-panel" style="background: rgba(226, 232, 240, 0.5);">
+                                    <div class="stat-icon"><i data-lucide="droplet"></i></div>
+                                    <div class="stat-content">
+                                        <span>Water Required</span>
+                                        <h3 id="concrete-out-water">0 Liters</h3>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Weather Monitor Tab -->
+                <div id="weather-tab" class="tab-content fade-in">
+                    <div class="title-header text-center mb-2">
+                        <h2>Multi-Site Weather Monitor</h2>
+                        <p class="text-muted">Track weather data, delays, and critical alerts dynamically via Open-Meteo & OpenStreetMap mapping engines for safety orchestration.</p>
+                    </div>
+
+                    <div class="grid-2" style="margin-bottom: 2rem;">
+                        <!-- Left: App Map & Adder -->
+                        <div class="glass-panel flex-col">
+                            <div class="panel-header d-flex justify-between align-center mb-1">
+                                <h3><i data-lucide="map-pin"></i> Register Site</h3>
+                            </div>
+                            <div class="input-group">
+                                <label for="weather-site-name">Construction Site Name</label>
+                                <input type="text" id="weather-site-name" placeholder="e.g., Tower Project A">
+                            </div>
+                            <p class="text-muted mb-1" style="font-size: 0.85rem;">Click the map below to pinpoint the Site Location (Latitude/Longitude).</p>
+                            <div id="weather-map-picker" style="width: 100%; height: 300px; border-radius: 12px; border: 1px solid var(--glass-border); margin-bottom: 1rem;"></div>
+                            <div class="d-flex justify-between align-center">
+                                <div class="d-flex align-center" style="gap: 10px;">
+                                    <button id="btn-find-me" class="btn btn-secondary btn-sm" style="padding: 0.4rem 0.6rem;">
+                                        <i data-lucide="crosshair"></i> Find Me
+                                    </button>
+                                    <span id="weather-coords-debug" class="text-muted" style="font-size: 0.85rem; font-family: monospace;">Lat: 0.00, Lng: 0.00</span>
+                                </div>
+                                <button id="btn-add-weather-site" class="btn btn-primary" style="padding: 0.6rem 1rem;">
+                                    <i data-lucide="plus"></i> Hook Site
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Right: Active Dashboard Constraints -->
+                        <div class="glass-panel flex-col" style="overflow-y: auto; max-height: 550px;" id="weather-dashboard-container">
+                            <div class="panel-header d-flex justify-between align-center mb-1">
+                                <h3><i data-lucide="cloud"></i> Active Sites Overview</h3>
+                                <button class="btn btn-secondary btn-sm" id="btn-refresh-weather">
+                                    <i data-lucide="refresh-cw"></i> Sync Loop
+                                </button>
+                            </div>
+
+                            <div id="weather-sites-list" style="display: flex; flex-direction: column; gap: 1rem;">
+                                <!-- Dynamic weather cards will be generated here -->
+                                <div class="empty-state">
+                                    <i data-lucide="map"></i> No active construction sites. Pinpoint a site to launch monitoring.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast">
+        <i data-lucide="info"></i>
+        <span id="toast-msg">Notification message</span>
+    </div>
+
+    <!-- PPE Alarm Audio & UI -->
+    <audio id="alarmSound" src="https://www.soundjay.com/buttons/beep-07.wav" preload="auto"></audio>
+    <div id="warningBox" style="
+      display:none;
+      position:fixed;
+      top:20px;
+      left:50%;
+      transform:translateX(-50%);
+      background:#ef4444;
+      color:white;
+      padding:15px 30px;
+      font-size:20px;
+      font-weight:bold;
+      border-radius:10px;
+      z-index:9999;
+      box-shadow: 0 10px 25px rgba(239, 68, 68, 0.5);
+    ">
+      ⚠️ PPE VIOLATION DETECTED!
+    </div>
+
+    <script>
+        // Camera logic for Machinery Report
+        const video = document.getElementById('videoElement');
+        const canvas = document.getElementById('canvasElement');
+        const statusText = document.getElementById('uploadStatus');
+        const btnOpenCamera = document.getElementById('btnOpenCamera');
+        const captureControls = document.getElementById('captureControls');
+        const cameraInitialUI = document.getElementById('cameraInitialUI');
+        let mediaStream = null;
+        // Current camera facing mode: "environment" = back camera, "user" = front camera.
+        // Default to back camera — that's what you normally want for photographing
+        // machinery in the field.
+        let currentFacingMode = "environment";
+
+        // Stop any tracks that are currently running so we can start a fresh stream.
+        function stopCurrentStream() {
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => track.stop());
+                mediaStream = null;
+            }
+            video.srcObject = null;
+        }
+
+        // Start (or restart) the camera with the given facing mode.
+        async function startCamera(facingMode) {
+            stopCurrentStream();
+            try {
+                // Try the requested camera first.
+                mediaStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: { ideal: facingMode } },
+                    audio: false
+                });
+            } catch (err) {
+                // Fallback: some devices (e.g. laptops with only a front camera) can't
+                // honor facingMode. Fall back to whatever camera exists.
+                try {
+                    mediaStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                } catch (err2) {
+                    statusText.innerText = "❌ Error accessing camera.";
+                    return;
+                }
+            }
+            video.srcObject = mediaStream;
+            currentFacingMode = facingMode;
+        }
+
+        async function openCameraModal() {
+            cameraInitialUI.style.display = "none";
+            btnOpenCamera.style.display = "none";
+            video.style.display = "block";
+            captureControls.style.display = "block";
+            statusText.innerText = "";
+
+            await startCamera(currentFacingMode);
+        }
+
+        // Switch between front ("user") and back ("environment") cameras.
+        async function flipCamera() {
+            const newFacing = currentFacingMode === "environment" ? "user" : "environment";
+            statusText.innerText = "Switching camera...";
+            await startCamera(newFacing);
+            // Only clear the status if the switch actually succeeded; startCamera
+            // sets an error message itself if it failed.
+            if (mediaStream) {
+                statusText.innerText = "";
+            }
+        }
+
+        function closeCameraModal() {
+            cameraInitialUI.style.display = "block";
+            btnOpenCamera.style.display = "block";
+            video.style.display = "none";
+            captureControls.style.display = "none";
+
+            stopCurrentStream();
+        }
+
+        // Google Apps Script Web App — uploads the photo straight to Drive.
+        // Using this directly (instead of a localhost Flask server) so the page
+        // works on GitHub Pages and on mobile devices like iPad.
+        const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxWtqYV8XPrzYxKb_cN0nTh1lOOmJzwSpU2ZKNIVgM1bupX9ikZGiR4tZMuIGNIwqxEkQ/exec";
+
+        async function captureAndUploadPhoto() {
+            statusText.innerText = "Capturing & Uploading to Drive...";
+
+            // Capture from video feed
+            const context = canvas.getContext('2d');
+            canvas.width = video.videoWidth || 320;
+            canvas.height = video.videoHeight || 240;
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const dataUrl = canvas.toDataURL('image/jpeg');
+            // Strip the "data:image/jpeg;base64," prefix — Apps Script expects raw base64.
+            const base64Image = dataUrl.indexOf(',') !== -1 ? dataUrl.split(',')[1] : dataUrl;
+
+            try {
+                // NOTE: Content-Type is text/plain on purpose. Apps Script reads the raw
+                // body via e.postData.contents, and text/plain avoids a CORS preflight
+                // (OPTIONS) request that Google Apps Script does not handle.
+                const response = await fetch(APPS_SCRIPT_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ image: base64Image })
+                });
+
+                if (!response.ok) {
+                    statusText.innerText = "❌ Upload failed: server returned " + response.status;
+                    return;
+                }
+
+                const text = await response.text();
+                let result;
+                try {
+                    result = JSON.parse(text);
+                } catch (parseErr) {
+                    statusText.innerText = "❌ Upload failed: invalid response from Drive.";
+                    return;
+                }
+
+                // Apps Script may return { url: ... } or { success: true, file_url: ... }
+                const fileUrl = result.file_url || result.url;
+                if (result.success === false) {
+                    statusText.innerText = "❌ Upload failed: " + (result.error || "unknown error");
+                } else if (fileUrl) {
+                    statusText.innerText = "✅ Uploaded to Drive!";
+                    setTimeout(closeCameraModal, 2000); // Reset UI after 2 seconds
+                } else {
+                    statusText.innerText = "❌ Upload failed: no file URL returned.";
+                }
+            } catch (e) {
+                statusText.innerText = "❌ Error connecting to server: " + (e && e.message ? e.message : e);
+            }
+        }
+    </script>
+
+    <!-- Script imports -->
+    <script src="weather.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
